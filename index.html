@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>DGDB-260613</title>
+<style>
+body {
+  font-family: 'Courier New', Courier, monospace;
+  background-color: #ffffff;
+  color: #000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+  border-bottom: 2px solid #000;
+  padding-bottom: 5px;
+  width: 360px;
+  text-align: center;
+  margin-bottom: 20px;
+  letter-spacing: 3px;
+}
+.view-container {
+  margin-bottom: 20px;
+  text-align: center;
+}
+.view-label {
+  font-size: 11px;
+  font-weight: bold;
+  text-align: left;
+  margin-bottom: 5px;
+  letter-spacing: 1px;
+  color: #555;
+}
+svg {
+  border: 1px dashed #ccc;
+  background-color: #fafafa;
+}
+.log-box {
+  width: 360px;
+  height: 120px;
+  border: 2px solid #000000;
+  padding: 10px;
+  background-color: #f9f9f9;
+  overflow-y: scroll;
+  font-size: 11px;
+  box-sizing: border-box;
+}
+.log-entry {
+  margin-bottom: 6px;
+  border-bottom: 1px dotted #aaa;
+  padding-bottom: 4px;
+}
+.debug-panel {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #ccc;
+  font-size: 11px;
+  width: 340px;
+}
+.debug-panel label {
+  display: inline-block;
+  width: 160px;
+}
+.debug-panel input[type=range] {
+  width: 120px;
+}
+.debug-panel select {
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+}
+</style>
+</head>
+<body>
+
+<h1>DGDB-260613</h1>
+
+<!-- TOP VIEW -->
+<div class="view-container">
+  <div class="view-label">[TOP VIEW]</div>
+  <svg width="360" height="120" viewBox="0 0 180 60">
+    <!-- 외곽 (겹선: outer + inner offset) -->
+    <rect id="top-outer" x="0.75" y="0.75" width="178.5" height="58.5" rx="5" ry="5"
+          fill="#e8e8e8" stroke="black" stroke-width="1.5"/>
+    <rect id="top-inner-line" x="3" y="3" width="174" height="54" rx="3.5" ry="3.5"
+          fill="none" stroke="black" stroke-width="0.4"/>
+
+    <!-- 버튼 3개 (겹선: outer rect + inner rect) -->
+    <!-- 버튼 간격: 100~170 영역, 각 20x20, 간격 5 -->
+    <!-- 버튼 1: Play/Stop 토글 -->
+    <rect x="100" y="20" width="20" height="20" rx="2.5" ry="2.5"
+          fill="#d0d0d0" stroke="black" stroke-width="0.8"/>
+    <rect x="102" y="22" width="16" height="16" rx="1.5" ry="1.5"
+          fill="none" stroke="black" stroke-width="0.3"/>
+    <!-- Play/Stop 아이콘: 삼각형(play) + 세로선(stop) 토글 심볼 -->
+    <!-- 좌: 삼각형(play) -->
+    <polygon points="107,27 107,33 111,30" fill="black"/>
+    <!-- 우: 두 세로선(stop) -->
+    <rect x="112" y="27" width="1.5" height="6" fill="black"/>
+    <rect x="114.5" y="27" width="1.5" height="6" fill="black"/>
+
+    <!-- 버튼 2: 볼륨업(+) -->
+    <rect x="125" y="20" width="20" height="20" rx="2.5" ry="2.5"
+          fill="#d0d0d0" stroke="black" stroke-width="0.8"/>
+    <rect x="127" y="22" width="16" height="16" rx="1.5" ry="1.5"
+          fill="none" stroke="black" stroke-width="0.3"/>
+    <!-- + 아이콘 -->
+    <rect x="132" y="29" width="6" height="1.5" fill="black"/>
+    <rect x="134.25" y="27" width="1.5" height="6" fill="black"/>
+
+    <!-- 버튼 3: 볼륨다운(-) -->
+    <rect x="150" y="20" width="20" height="20" rx="2.5" ry="2.5"
+          fill="#d0d0d0" stroke="black" stroke-width="0.8"/>
+    <rect x="152" y="22" width="16" height="16" rx="1.5" ry="1.5"
+          fill="none" stroke="black" stroke-width="0.3"/>
+    <!-- - 아이콘 -->
+    <rect x="157" y="29" width="6" height="1.5" fill="black"/>
+  </svg>
+</div>
+
+<!-- FRONT VIEW -->
+<div class="view-container">
+  <div class="view-label">[FRONT VIEW]</div>
+  <svg width="360" height="120" viewBox="0 0 180 60">
+    <!-- 외곽 챔퍼 폴리곤 (fill 옅은 회색) -->
+    <polygon id="front-outer"
+             points="2,0 178,0 180,2 180,58 178,60 2,60 0,58 0,2"
+             fill="#e8e8e8" stroke="black" stroke-width="1.5"/>
+    <!-- 외곽 내부 오프셋 겹선 -->
+    <polygon id="front-inner-line"
+             points="4.5,1.5 175.5,1.5 178.5,4.5 178.5,55.5 175.5,58.5 4.5,58.5 1.5,55.5 1.5,4.5"
+             fill="none" stroke="black" stroke-width="0.3"/>
+
+    <!-- 하단 가로 겹선 (y=50 기준) -->
+    <line x1="0" y1="50" x2="180" y2="50" stroke="black" stroke-width="0.8"/>
+    <line x1="0" y1="51.5" x2="180" y2="51.5" stroke="black" stroke-width="0.3"/>
+
+    <!-- 타공 그룹 -->
+    <g id="front-holes"></g>
+  </svg>
+</div>
+
+<div class="view-label" style="width:360px;">[REVISION HISTORY LOG]</div>
+<div class="log-box" id="log-container">
+  <div class="log-entry"><strong>시스템:</strong> 세션이 시작되었습니다. 변경 이력을 대기 중입니다.</div>
+</div>
+
+<!-- 조절 패널 -->
+<div class="debug-panel">
+  <strong>[PARAMETER CONTROL]</strong><br><br>
+
+  <label>탑뷰 R값 (2~20):</label>
+  <input type="range" id="t-r" min="2" max="20" value="5"
+         oninput="updateTopView(this.value); addLog('LOCAL', 'Top R → ' + this.value)">
+  <span id="t-r-val">5</span><br><br>
+
+  <label>프론트 챔퍼 d (1~8):</label>
+  <input type="range" id="f-d" min="1" max="8" value="2"
+         oninput="updateFrontView(this.value); addLog('LOCAL', 'Front chamfer d → ' + this.value)">
+  <span id="f-d-val">2</span><br><br>
+
+  <hr style="border:none;border-top:1px solid #ccc;margin:8px 0">
+  <strong>[HOLE PARAMETERS]</strong><br><br>
+
+  <label>타공 형태:</label>
+  <select id="hole-shape" onchange="drawHoles(); addLog('LOCAL', '타공 형태 → ' + this.value)">
+    <option value="circle">● 원형</option>
+    <option value="rect">■ 사각형</option>
+    <option value="diamond">◆ 마름모</option>
+  </select><br><br>
+
+  <label>타공 크기 r (1~4):</label>
+  <input type="range" id="hole-r" min="1" max="3.5" value="2.5" step="0.5"
+         oninput="drawHoles(); addLog('LOCAL', '타공 크기 → ' + this.value)">
+  <span id="hole-r-val">2.5</span><br><br>
+
+  <label>열 수 (cols, 3~12):</label>
+  <input type="range" id="hole-cols" min="3" max="12" value="9"
+         oninput="drawHoles(); addLog('LOCAL', '타공 열 수 → ' + this.value)">
+  <span id="hole-cols-val">9</span><br><br>
+
+  <label>행 수 (rows, 1~5):</label>
+  <input type="range" id="hole-rows" min="1" max="4" value="4"
+         oninput="drawHoles(); addLog('LOCAL', '타공 행 수 → ' + this.value)">
+  <span id="hole-rows-val">4</span><br><br>
+
+  <button onclick="addLog('TEST', '파라미터 스냅샷: R=' + document.getElementById('t-r').value + ', d=' + document.getElementById('f-d').value + ', holes=' + document.getElementById('hole-cols').value + 'x' + document.getElementById('hole-rows').value)">
+    스냅샷 로그
+  </button>
+</div>
+
+<script>
+// ── 타공 그리기 ──────────────────────────────────────────
+// 허용 영역: x: 10~170 (좌우 10), y: 5~45 (위 5, 가로선 위 5px 여백)
+const HOLE_AREA = { x1: 10, x2: 170, y1: 10, y2: 40 };
+
+function drawHoles() {
+  const group = document.getElementById('front-holes');
+  group.innerHTML = '';
+
+  const shape = document.getElementById('hole-shape').value;
+  const r     = parseFloat(document.getElementById('hole-r').value);
+  const cols  = parseInt(document.getElementById('hole-cols').value);
+  const rows  = parseInt(document.getElementById('hole-rows').value);
+
+  // 값 표시 업데이트
+  document.getElementById('hole-r-val').textContent    = r;
+  document.getElementById('hole-cols-val').textContent = cols;
+  document.getElementById('hole-rows-val').textContent = rows;
+
+  const areaW = HOLE_AREA.x2 - HOLE_AREA.x1;
+  const areaH = HOLE_AREA.y2 - HOLE_AREA.y1;
+
+  const xSpacing = cols > 1 ? areaW / (cols - 1) : 0;
+  const ySpacing = rows > 1 ? areaH / (rows - 1) : 0;
+
+  const startX = cols  > 1 ? HOLE_AREA.x1 : (HOLE_AREA.x1 + areaW / 2);
+  const startY = rows > 1 ? HOLE_AREA.y1 : (HOLE_AREA.y1 + areaH / 2);
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const cx = startX + col * xSpacing;
+      const cy = startY + row * ySpacing;
+      let el;
+
+      if (shape === 'circle') {
+        el = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        el.setAttribute("cx", cx);
+        el.setAttribute("cy", cy);
+        el.setAttribute("r", r);
+        el.setAttribute("fill", "black");
+        el.setAttribute("stroke", "none");
+
+      } else if (shape === 'rect') {
+        el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        el.setAttribute("x", cx - r);
+        el.setAttribute("y", cy - r);
+        el.setAttribute("width", r * 2);
+        el.setAttribute("height", r * 2);
+        el.setAttribute("fill", "black");
+        el.setAttribute("stroke", "none");
+
+      } else if (shape === 'diamond') {
+        el = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
+        el.setAttribute("points", pts);
+        el.setAttribute("fill", "black");
+        el.setAttribute("stroke", "none");
+      }
+
+      group.appendChild(el);
+    }
+  }
+}
+
+// ── 탑뷰 R 업데이트 ─────────────────────────────────────
+function updateTopView(rValue) {
+  document.getElementById('top-outer').setAttribute('rx', rValue);
+  document.getElementById('top-outer').setAttribute('ry', rValue);
+  document.getElementById('top-inner-line').setAttribute('rx', Math.max(0, rValue - 1.5));
+  document.getElementById('top-inner-line').setAttribute('ry', Math.max(0, rValue - 1.5));
+  document.getElementById('t-r-val').textContent = rValue;
+}
+
+// ── 프론트뷰 챔퍼 d 업데이트 ────────────────────────────
+function updateFrontView(dValue) {
+  const d  = parseFloat(dValue);
+  const d2 = d + 2.5; // 내부 오프셋 겹선용
+
+  document.getElementById('front-outer').setAttribute('points',
+    `${d},0 ${180-d},0 180,${d} 180,${60-d} ${180-d},60 ${d},60 0,${60-d} 0,${d}`
+  );
+  document.getElementById('front-inner-line').setAttribute('points',
+    `${d2},1.5 ${180-d2},1.5 ${178.5},${d2} ${178.5},${60-d2} ${180-d2},${58.5} ${d2},${58.5} 1.5,${60-d2} 1.5,${d2}`
+  );
+  document.getElementById('f-d-val').textContent = dValue;
+}
+
+// ── 로그 추가 ────────────────────────────────────────────
+function addLog(ip, message) {
+  const container = document.getElementById('log-container');
+  const entry     = document.createElement('div');
+  entry.className = 'log-entry';
+  const now = new Date().toLocaleTimeString('ko-KR');
+  entry.innerHTML = `<strong>[${now}] ${ip}:</strong> ${message}`;
+  container.appendChild(entry);
+  container.scrollTop = container.scrollHeight;
+}
+
+// ── MCP Worker URL ───────────────────────────────────────
+// 실제 Worker URL로 교체하세요
+const MCP_STATE_URL = "https://dgdb.typica-918.workers.dev";
+
+// ── KV polling (2초마다) ─────────────────────────────────
+let _lastState = null;
+
+async function pollState() {
+  try {
+    const res = await fetch(MCP_STATE_URL);
+    if (!res.ok) return;
+    const state = await res.json();
+
+    // 변경된 항목만 업데이트 + 로그
+    if (!_lastState || JSON.stringify(state) !== JSON.stringify(_lastState)) {
+      if (_lastState) {
+        const diffs = [];
+        if (state.top_rx !== _lastState.top_rx)
+          diffs.push(`top_rx → ${state.top_rx}`);
+        if (state.front_chamfer_d !== _lastState.front_chamfer_d)
+          diffs.push(`chamfer_d → ${state.front_chamfer_d}`);
+        if (state.hole_shape !== _lastState.hole_shape)
+          diffs.push(`hole_shape → ${state.hole_shape}`);
+        if (state.hole_r !== _lastState.hole_r)
+          diffs.push(`hole_r → ${state.hole_r}`);
+        if (state.hole_cols !== _lastState.hole_cols)
+          diffs.push(`hole_cols → ${state.hole_cols}`);
+        if (state.hole_rows !== _lastState.hole_rows)
+          diffs.push(`hole_rows → ${state.hole_rows}`);
+
+        if (diffs.length) addLog("MCP", diffs.join(" / "));
+      }
+
+      // 슬라이더 UI 동기화
+      document.getElementById('t-r').value        = state.top_rx;
+      document.getElementById('f-d').value        = state.front_chamfer_d;
+      document.getElementById('hole-shape').value = state.hole_shape;
+      document.getElementById('hole-r').value     = state.hole_r;
+      document.getElementById('hole-cols').value  = state.hole_cols;
+      document.getElementById('hole-rows').value  = state.hole_rows;
+
+      // 도면 업데이트
+      updateTopView(state.top_rx);
+      updateFrontView(state.front_chamfer_d);
+      drawHoles();
+
+      _lastState = state;
+    }
+  } catch (e) {
+    // Worker URL 미설정 시 조용히 무시
+  }
+}
+
+// ── 초기 실행 ────────────────────────────────────────────
+drawHoles();
+pollState();
+setInterval(pollState, 2000);
+</script>
+</body>
+</html>
